@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITIHAS UNCOVERED – Smart Heritage Discovery & Exploration Platform</title>
+  <meta name="description" content="Discover the unseen heritage, document the untold history, and preserve the architectural identity of Sudurpashchim Province and Nepal through interactive maps, 3D GLB models, and Itihas AI." />
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+<body>
+  <!-- 1. PREMIUM NAVIGATION BAR -->
+  <header class="site-header" role="banner">
+    <div class="container navbar">
+      <a href="#home" class="brand-logo" data-nav="home" aria-label="ITIHAS UNCOVERED Home">
+        <div class="brand-emblem">इ</div>
+        <div class="brand-text-wrap">
+          <span class="brand-title">ITIHAS UNCOVERED</span>
+          <span class="brand-subtitle">Smart Heritage · Sudurpashchim Nepal</span>
+        </div>
+      </a>
+
+      <button class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Toggle Navigation">
+        MENU ☰
+      </button>
+
+      <nav aria-label="Primary Navigation">
+        <ul class="nav-links" id="primary-nav-links">
+          <li><button class="nav-link active" data-nav="home">Home</button></li>
+          <li><button class="nav-link" data-nav="explore">Explore</button></li>
+          <li><button class="nav-link" data-nav="3d">3D Exploration</button></li>
+          <li><button class="nav-link" data-nav="ai-guide">AI Heritage Guide</button></li>
+          <li><button class="nav-link" data-nav="contribute">Contribute</button></li>
+          <li><button class="nav-link" data-nav="about">About</button></li>
+          <li><button class="nav-link" data-nav="admin" id="nav-admin-btn">Admin</button></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-secondary btn-sm" id="auth-trigger-btn">
+          Login / Sign Up
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DYNAMIC APPLICATION WORKSPACE -->
+  <main id="app-root" role="main">
+    <!-- Hydrated immediately by /js/app.js with live backend data -->
+    <section class="hero-section">
+      <div class="container">
+        <span class="eyebrow">SUDURPASHCHIM HERITAGE DIGITAL ATLAS</span>
+        <h1 class="hero-title">Discover the Heritage <span>Beyond the Known.</span></h1>
+        <p class="hero-lead">Loading verified architectural records from Supabase PostgreSQL...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- USER AUTHENTICATION & PROFILE MODAL -->
+  <div id="auth-modal" style="display:none; position:fixed; inset:0; background:rgba(28,25,23,0.75); z-index:200; align-items:center; justify-content:center; padding:1rem;">
+    <div style="background:var(--bg-ivory); border:2px solid var(--accent-gold); border-radius:var(--radius-md); max-width:480px; width:100%; padding:2rem; box-shadow:var(--shadow-elevated);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <span class="eyebrow">HERITAGE STEWARD ACCOUNT</span>
+        <button id="auth-close-btn" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+      <h2 id="auth-modal-title" style="margin-bottom:0.5rem;">Sign In / Switch Role</h2>
+      <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1.25rem;">
+        Select an authenticated contributor or conservation administrator profile to manage contributions, save favorites, and verify pending submissions.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1.25rem;">
+        <button class="btn btn-secondary" data-user-select="contributor" style="justify-content:flex-start; text-align:left;">
+          <div>
+            <strong>Er. Kabita Joshi (Contributor)</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Doti · Structural Engineer & Community Researcher</div>
+          </div>
+        </button>
+        <button class="btn btn-secondary" data-user-select="admin" style="justify-content:flex-start; text-align:left;">
+          <div>
+            <strong>Ar. Prakash Saud (Administrator)</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted);">Dadeldhura · Lead Conservation Architect (Full Moderation Access)</div>
+          </div>
+        </button>
+      </div>
+      <hr style="border:none; border-top:1px solid var(--border-subtle); margin:1rem 0;" />
+      <form id="custom-signup-form" style="display:flex; flex-direction:column; gap:0.75rem;">
+        <label style="font-size:0.82rem; font-weight:600;">Or Register New Community Profile</label>
+        <input type="text" id="signup-name-input" class="input-control" placeholder="Full Name (e.g. Birendra Bohara)" required />
+        <input type="email" id="signup-email-input" class="input-control" placeholder="Email Address" required />
+        <button type="submit" class="btn btn-primary">Create Community Profile</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. EDITORIAL FOOTER -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.85rem;">
+            <div class="brand-emblem">इ</div>
+            <div>
+              <div style="font-family:var(--font-serif); font-size:1.2rem; font-weight:700; color:#FAF7F2;">ITIHAS UNCOVERED</div>
+              <div style="font-family:var(--font-mono); font-size:0.68rem; color:var(--accent-gold);">SMART HERITAGE PLATFORM · NEPAL</div>
+            </div>
+          </div>
+          <p style="font-size:0.88rem; color:#B8B0A4; margin-bottom:1rem;">
+            "Discover the unseen heritage, document the untold history, and preserve the identity of our places through technology."
+          </p>
+          <span class="badge badge-verified" style="background:rgba(82,183,136,0.15); color:#74C69D; border-color:rgba(82,183,136,0.35);">
+            ✓ Connected to Supabase PostgreSQL (ibetdqlxywaysddmqniq)
+          </span>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Platform Atlas</h3>
+          <ul class="footer-links">
+            <li><button data-nav="home">Home & Editorial Overview</button></li>
+            <li><button data-nav="explore">Interactive Sudurpashchim Map</button></li>
+            <li><button data-nav="3d">3D GLB Architectural Studio</button></li>
+            <li><button data-nav="ai-guide">Itihas AI Smart Guide</button></li>
+            <li><button data-nav="contribute">Contribute Undocumented Site</button></li>
+            <li><button data-nav="admin">Admin Verification Console</button></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Architectural Typologies</h3>
+          <ul class="footer-links">
+            <li><button data-filter-cat="stone-dewal">Katyuri Stone Dewals (11th–14th C.)</button></li>
+            <li><button data-filter-cat="hill-pagoda">Far-Western Hill Pagodas</button></li>
+            <li><button data-filter-cat="fortress-kot">Gorkhali & Medieval Fortresses</button></li>
+            <li><button data-filter-cat="sacred-landscape">Sacred Alpine Sanctuaries</button></li>
+            <li><button data-filter-cat="vernacular-durbar">Vernacular Durbars & Naulas</button></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Verification & Data Integrity</h3>
+          <p style="font-size:0.84rem; color:#B8B0A4; margin-bottom:0.75rem;">
+            Only administrator-verified monuments appear on the public exploration map. Undocumented architectural fields are explicitly labeled rather than fabricated.
+          </p>
+          <div style="font-family:var(--font-mono); font-size:0.75rem; color:var(--accent-gold);">
+            Initial Focus: 9 Districts of Sudurpashchim Province · Scalable Nationwide
+          </div>
+        </div>
+      </div>
+
+      <div style="padding-top:1.5rem; border-top:1px solid rgba(250,247,242,0.12); display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem; font-size:0.8rem; color:#8C8479;">
+        <span>© 2026 ITIHAS UNCOVERED — Smart Heritage Discovery & Architectural Preservation Platform.</span>
+        <span style="font-family:var(--font-mono);">Full-Stack TypeScript · Supabase PostgreSQL · GLB 3D · Grounded AI</span>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

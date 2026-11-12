@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B2228"/>
+      <stop offset="100%" stop-color="#394652"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FAF7F2" stroke-width="0.4" opacity="0.12"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <rect width="800" height="500" fill="url(#grid)"/>
+  <!-- Architectural Frame -->
+  <rect x="24" y="24" width="752" height="452" fill="none" stroke="#FAF7F2" stroke-width="1" opacity="0.35"/>
+  <rect x="32" y="32" width="736" height="436" fill="none" stroke="#B68B40" stroke-width="0.8" opacity="0.5"/>
+  <!-- Mountain Backdrop -->
+  <path d="M 32 395 L 160 280 L 290 345 L 440 245 L 610 330 L 768 265 L 768 395 Z" fill="#141210" opacity="0.45"/>
+  <!-- Top Metadata Header -->
+  <text x="52" y="64" fill="#B68B40" font-family="monospace" font-size="12" font-weight="bold" letter-spacing="2">ITIHAS ARCHITECTURAL ARCHIVE · DADELDHURA</text>
+  <text x="748" y="64" text-anchor="end" fill="#FAF7F2" font-family="monospace" font-size="11" opacity="0.8">29.3019° N, 80.5886° E · 1,910m ASL</text>
+  <!-- Center Monument Illustration -->
+  
+      <!-- Ridge Contour -->
+      <polygon points="120,395 210,335 590,335 680,395" fill="#464E54" stroke="#F4EFE6" stroke-width="1"/>
+      <!-- Battered Stone Ramparts -->
+      <polygon points="205,335 225,245 575,245 595,335" fill="#6D767D" stroke="#F4EFE6" stroke-width="1.4"/>
+      <!-- Left & Right Bastions -->
+      <polygon points="185,335 200,220 265,220 275,335" fill="#59626A" stroke="#F4EFE6" stroke-width="1.4"/>
+      <polygon points="525,335 535,220 600,220 615,335" fill="#59626A" stroke="#F4EFE6" stroke-width="1.4"/>
+      <!-- Central Command Pavilion -->
+      <rect x="330" y="185" width="140" height="60" fill="#7F6A58" stroke="#F4EFE6" stroke-width="1.2"/>
+      <polygon points="305,185 495,185 455,148 345,148" fill="#3B454E" stroke="#B68B40" stroke-width="1.5"/>
+      <!-- Fortified Gateway -->
+      <path d="M 374 335 L 374 282 A 26 26 0 0 1 426 282 L 426 335 Z" fill="#1F2428" stroke="#B68B40" stroke-width="2"/>
+    
+  <!-- Ground Line -->
+  <line x1="80" y1="392" x2="720" y2="392" stroke="#FAF7F2" stroke-width="1.5" opacity="0.6"/>
+  <!-- Bottom Caption Block -->
+  <rect x="32" y="395" width="736" height="73" fill="#141210" opacity="0.82"/>
+  <text x="52" y="424" fill="#FAF7F2" font-family="Georgia, serif" font-size="20" font-weight="bold" letter-spacing="1">AMARGADHI FORT (KILLA)</text>
+  <text x="52" y="448" fill="#D6CFC2" font-family="sans-serif" font-size="13">अमरगढी किल्ला, डडेल्धुरा — 1790 CE (1847 BS) · Badakaji Amar Singh Thapa</text>
+  <rect x="545" y="414" width="200" height="28" rx="4" fill="#B68B40" opacity="0.22" stroke="#B68B40" stroke-width="1"/>
+  <text x="645" y="432" text-anchor="middle" fill="#FAF7F2" font-family="monospace" font-size="10" font-weight="bold" letter-spacing="1">GORKHALI HILL FORTIFICATION</text>
+</svg>

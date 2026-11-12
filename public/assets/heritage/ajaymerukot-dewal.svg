@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1D1916"/>
+      <stop offset="100%" stop-color="#4A2C1D"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FAF7F2" stroke-width="0.4" opacity="0.12"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <rect width="800" height="500" fill="url(#grid)"/>
+  <!-- Architectural Frame -->
+  <rect x="24" y="24" width="752" height="452" fill="none" stroke="#FAF7F2" stroke-width="1" opacity="0.35"/>
+  <rect x="32" y="32" width="736" height="436" fill="none" stroke="#C85A32" stroke-width="0.8" opacity="0.5"/>
+  <!-- Mountain Backdrop -->
+  <path d="M 32 395 L 160 280 L 290 345 L 440 245 L 610 330 L 768 265 L 768 395 Z" fill="#141210" opacity="0.45"/>
+  <!-- Top Metadata Header -->
+  <text x="52" y="64" fill="#C85A32" font-family="monospace" font-size="12" font-weight="bold" letter-spacing="2">ITIHAS ARCHITECTURAL ARCHIVE · DADELDHURA</text>
+  <text x="748" y="64" text-anchor="end" fill="#FAF7F2" font-family="monospace" font-size="11" opacity="0.8">29.3350° N, 80.4950° E · 1,540m ASL</text>
+  <!-- Center Monument Illustration -->
+  
+      <!-- Stepped Jagati Plinth -->
+      <rect x="240" y="370" width="320" height="22" fill="#9E8366" stroke="#F4EFE6" stroke-width="1"/>
+      <rect x="275" y="348" width="250" height="22" fill="#B39574" stroke="#F4EFE6" stroke-width="1"/>
+      <!-- Garbhagriha Cube -->
+      <rect x="315" y="255" width="170" height="93" fill="#C6A480" stroke="#F4EFE6" stroke-width="1.2"/>
+      <rect x="335" y="255" width="130" height="93" fill="#B8936D" stroke="#F4EFE6" stroke-width="1"/>
+      <!-- Carved Sanctum Portal -->
+      <rect x="372" y="285" width="56" height="63" fill="#2A1E17" stroke="#C85A32" stroke-width="2"/>
+      <circle cx="400" cy="272" r="9" fill="none" stroke="#C85A32" stroke-width="1.5"/>
+      <!-- Curvilinear Nagara Shikhara -->
+      <polygon points="320,255 480,255 462,215 338,215" fill="#C87A52" stroke="#F4EFE6" stroke-width="1"/>
+      <polygon points="338,215 462,215 446,178 354,178" fill="#BD6D46" stroke="#F4EFE6" stroke-width="1"/>
+      <polygon points="354,178 446,178 432,144 368,144" fill="#C87A52" stroke="#F4EFE6" stroke-width="1"/>
+      <polygon points="368,144 432,144 420,116 380,116" fill="#B0603B" stroke="#F4EFE6" stroke-width="1"/>
+      <!-- Amalaka Disc & Kalasha Finial -->
+      <ellipse cx="400" cy="106" rx="28" ry="9" fill="#D4A359" stroke="#F4EFE6" stroke-width="1.2"/>
+      <polygon points="400,72 390,97 410,97" fill="#E6B85C" stroke="#F4EFE6" stroke-width="1"/>
+    
+  <!-- Ground Line -->
+  <line x1="80" y1="392" x2="720" y2="392" stroke="#FAF7F2" stroke-width="1.5" opacity="0.6"/>
+  <!-- Bottom Caption Block -->
+  <rect x="32" y="395" width="736" height="73" fill="#141210" opacity="0.82"/>
+  <text x="52" y="424" fill="#FAF7F2" font-family="Georgia, serif" font-size="20" font-weight="bold" letter-spacing="1">AJAYMERUKOT STONE DEWAL</text>
+  <text x="52" y="448" fill="#D6CFC2" font-family="sans-serif" font-size="13">अजयमेरुकोट दरबार तथा देवल — 13th Century CE · Katyuri Dynasty</text>
+  <rect x="545" y="414" width="200" height="28" rx="4" fill="#C85A32" opacity="0.22" stroke="#C85A32" stroke-width="1"/>
+  <text x="645" y="432" text-anchor="middle" fill="#FAF7F2" font-family="monospace" font-size="10" font-weight="bold" letter-spacing="1">DRY-STONE NAGARA SHIKHARA</text>
+</svg>

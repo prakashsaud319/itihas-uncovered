@@ -1,0 +1,23 @@
+{
+  "name": "itihas-uncovered",
+  "version": "1.0.0",
+  "description": "ITIHAS UNCOVERED – Smart Heritage Discovery, Architectural Documentation, 3D Exploration & AI Guide Platform for Sudurpashchim Province, Nepal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate:models": "agy-node.cmd --experimental-strip-types src/scripts/generate-glb-models.ts",
+    "start": "agy-node.cmd --experimental-strip-types src/server/index.ts",
+    "dev": "agy-node.cmd --experimental-strip-types src/server/index.ts",
+    "test": "agy-node.cmd --experimental-strip-types --test tests/sprint1.test.ts"
+  },
+  "keywords": [
+    "nepal-heritage",
+    "sudurpashchim",
+    "architectural-documentation",
+    "3d-glb-heritage",
+    "itihas-ai",
+    "supabase"
+  ],
+  "author": "ITIHAS UNCOVERED Team (prakashsaud319)",
+  "license": "MIT"
+}
