@@ -17,6 +17,7 @@ const state = {
   filters: {
     q: '',
     district: 'ALL',
+    municipality: 'ALL',
     category: 'ALL',
     lesserKnown: false,
     sort: 'featured',
@@ -25,7 +26,8 @@ const state = {
   selectedMapLocation: null,
   selected3DModel: null,
   active3DHotspot: null,
-  renderMode3D: 'solid', // 'solid' | 'wireframe' | 'blueprint'
+  renderMode3D: 'solid', // 'solid' | 'wireframe'
+  uploadedImageMeta: null,
   user: {
     name: 'Er. Kabita Joshi',
     email: 'kabita.joshi@itihasuncovered.org.np',
@@ -64,15 +66,20 @@ function escapeHtml(str) {
 
 function formatMarkdownLite(text) {
   return escapeHtml(text)
-    .replace(/^### (.*)$/gm, '<h4 style="margin:0.5rem 0 0.35rem; font-size:1.1rem; color:var(--accent-terracotta);">$1</h4>')
+    .replace(
+      /^### (.*)$/gm,
+      '<h4 style="margin:0.5rem 0 0.35rem; font-size:1.1rem; color:var(--accent-terracotta);">$1</h4>'
+    )
     .replace(/^#### (.*)$/gm, '<h5 style="margin:0.45rem 0 0.25rem; font-size:0.95rem;">$1</h5>')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`(.*?)`/g, '<code style="background:rgba(28,25,23,0.09); padding:0.1rem 0.35rem; border-radius:4px; font-family:var(--font-mono); font-size:0.78rem;">$1</code>')
+    .replace(
+      /`(.*?)`/g,
+      '<code style="background:rgba(28,25,23,0.09); padding:0.1rem 0.35rem; border-radius:4px; font-family:var(--font-mono); font-size:0.78rem;">$1</code>'
+    )
     .replace(/\n/g, '<br/>');
 }
 
-// Convert lat/lng in Sudurpashchim (lat 28.7..30.1, lng 80.0..81.8) to SVG map coords (700x430)
 function latLngToSvg(lat, lng) {
   const minLng = 80.05;
   const maxLng = 81.75;
@@ -84,6 +91,31 @@ function latLngToSvg(lat, lng) {
     x: Math.max(60, Math.min(640, Math.round(x))),
     y: Math.max(45, Math.min(395, Math.round(y)))
   };
+}
+
+function syncHashFromState() {
+  let targetHash = `#${state.currentView}`;
+  if (state.currentView === 'detail' && state.selectedSlug) {
+    targetHash = `#heritage/${state.selectedSlug}`;
+  }
+  if (window.location.hash !== targetHash) {
+    window.history.pushState(null, '', targetHash);
+  }
+}
+
+function parseStateFromHash() {
+  const raw = (window.location.hash || '#home').replace(/^#/, '');
+  if (raw.startsWith('heritage/')) {
+    state.currentView = 'detail';
+    state.selectedSlug = decodeURIComponent(raw.replace('heritage/', ''));
+    return;
+  }
+  const allowed = ['home', 'explore', '3d', 'ai-guide', 'contribute', 'admin', 'about'];
+  if (allowed.includes(raw)) {
+    state.currentView = raw;
+  } else {
+    state.currentView = 'home';
+  }
 }
 
 async function fetchInitialData() {
@@ -354,7 +386,7 @@ function renderHomeView() {
     <!-- 7. AI HERITAGE GUIDE INTRODUCTION -->
     <section class="section section-alt">
       <div class="container">
-        <div style="background:var(--bg-ivory); border:2px solid var(--border-strong); border-radius:var(--radius-lg); padding:2.5rem; display:grid; grid-template-columns:1.1fr 0.9fr; gap:2rem; align-items:center;">
+        <div class="detail-hero-grid" style="background:var(--bg-ivory); border:2px solid var(--border-strong); border-radius:var(--radius-lg); padding:2.5rem; align-items:center;">
           <div>
             <span class="eyebrow">CONTEXT-GROUNDED HERITAGE INTELLIGENCE</span>
             <h2 class="section-title" style="margin-bottom:0.75rem;">Itihas AI – Your Smart Heritage Guide</h2>
@@ -404,7 +436,7 @@ function renderHomeView() {
               Help document forgotten stone *Dewals*, historic forts, *Naula* water spouts, and vernacular *Durbars*. Every submission enters our administrator verification queue before appearing on the public exploration map.
             </p>
           </div>
-          <div style="display:flex; gap:0.75rem;">
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
             <button class="btn btn-primary" data-nav="contribute">+ Contribute Heritage Location</button>
             <button class="btn btn-secondary" data-nav="admin">Admin Verification Queue (${s.pending_submissions})</button>
           </div>
@@ -440,6 +472,11 @@ function renderHomeView() {
 // ============================================================================
 function renderExploreView() {
   const districts = ['ALL', ...new Set(state.regions.map((r) => r.district))];
+  const filteredRegions =
+    state.filters.district === 'ALL'
+      ? state.regions
+      : state.regions.filter((r) => r.district === state.filters.district);
+  const municipalities = ['ALL', ...new Set(filteredRegions.map((r) => r.municipality))];
   const selected = state.selectedMapLocation || state.locations[0] || null;
 
   return `
@@ -460,13 +497,13 @@ function renderExploreView() {
           </div>
         </div>
 
-        <!-- SEARCH & MULTI-FACET FILTER BAR -->
+        <!-- SEARCH & MULTI-FACET FILTER BAR (District, Municipality, Category, Sort, Lesser-Known) -->
         <div class="filter-bar">
           <input
             type="search"
             id="explore-search-input"
             class="input-control"
-            placeholder="Search heritage name, district, municipality, dynasty, or material (e.g. Dewal, Quartzite, Darchula)..."
+            placeholder="Search name, district, municipality, dynasty, or material..."
             value="${escapeHtml(state.filters.q)}"
           />
           <select id="explore-district-select" class="select-control" aria-label="Filter by District">
@@ -474,13 +511,23 @@ function renderExploreView() {
               .map(
                 (d) =>
                   `<option value="${escapeHtml(d)}" ${state.filters.district === d ? 'selected' : ''}>${
-                    d === 'ALL' ? 'All 9 Districts (Sudurpashchim)' : `${escapeHtml(d)} District`
+                    d === 'ALL' ? 'All 9 Districts' : `${escapeHtml(d)} District`
+                  }</option>`
+              )
+              .join('')}
+          </select>
+          <select id="explore-municipality-select" class="select-control" aria-label="Filter by Municipality">
+            ${municipalities
+              .map(
+                (m) =>
+                  `<option value="${escapeHtml(m)}" ${state.filters.municipality === m ? 'selected' : ''}>${
+                    m === 'ALL' ? 'All Municipalities' : escapeHtml(m)
                   }</option>`
               )
               .join('')}
           </select>
           <select id="explore-category-select" class="select-control" aria-label="Filter by Heritage Category">
-            <option value="ALL" ${state.filters.category === 'ALL' ? 'selected' : ''}>All Architectural Categories</option>
+            <option value="ALL" ${state.filters.category === 'ALL' ? 'selected' : ''}>All Categories</option>
             ${state.categories
               .map(
                 (c) =>
@@ -491,15 +538,15 @@ function renderExploreView() {
               .join('')}
           </select>
           <select id="explore-sort-select" class="select-control" aria-label="Sort Heritage Sites">
-            <option value="featured" ${state.filters.sort === 'featured' ? 'selected' : ''}>Sort: Featured & National</option>
+            <option value="featured" ${state.filters.sort === 'featured' ? 'selected' : ''}>Sort: Featured</option>
             <option value="rating" ${state.filters.sort === 'rating' ? 'selected' : ''}>Sort: Highest Rated</option>
             <option value="saves" ${state.filters.sort === 'saves' ? 'selected' : ''}>Sort: Most Saved</option>
-            <option value="elevation" ${state.filters.sort === 'elevation' ? 'selected' : ''}>Sort: Highest Elevation</option>
-            <option value="recent" ${state.filters.sort === 'recent' ? 'selected' : ''}>Sort: Recently Approved</option>
+            <option value="elevation" ${state.filters.sort === 'elevation' ? 'selected' : ''}>Sort: Elevation</option>
+            <option value="recent" ${state.filters.sort === 'recent' ? 'selected' : ''}>Sort: Recent</option>
           </select>
-          <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.82rem; font-weight:600; cursor:pointer; white-space:nowrap;">
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">
             <input type="checkbox" id="explore-lesser-checkbox" ${state.filters.lesserKnown ? 'checked' : ''} />
-            Hidden / Lesser-Known Only
+            Hidden Only
           </label>
         </div>
 
@@ -514,7 +561,7 @@ function renderExploreView() {
                 <span>28.7°N–30.1°N · 80.1°E–81.8°E</span>
               </div>
 
-              <svg id="sudurpashchim-interactive-map" viewBox="0 0 700 430" style="width:100%; height:100%; flex:1; background:radial-gradient(circle at 50% 40%, #223542 0%, #142028 100%); select:none;">
+              <svg id="sudurpashchim-interactive-map" viewBox="0 0 700 430" style="width:100%; height:100%; flex:1; background:radial-gradient(circle at 50% 40%, #223542 0%, #142028 100%);">
                 <defs>
                   <pattern id="map-grid" width="35" height="35" patternUnits="userSpaceOnUse">
                     <path d="M 35 0 L 0 0 0 35" fill="none" stroke="#8ECAE6" stroke-width="0.35" opacity="0.18"/>
@@ -679,7 +726,7 @@ function renderHeritageDetailView(detail) {
         <!-- Breadcrumb & Actions -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
           <button class="btn btn-secondary btn-sm" data-nav="explore">← Back to Interactive Map</button>
-          <div style="display:flex; gap:0.6rem; align-items:center;">
+          <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
             <span class="badge badge-verified">✓ VERIFIED PLATFORM RECORD</span>
             <button class="btn btn-secondary btn-sm" id="detail-fav-btn" data-fav-slug="${escapeHtml(detail.slug)}">
               ♥ Save Favorite (${detail.favorite_count})
@@ -691,9 +738,9 @@ function renderHeritageDetailView(detail) {
         </div>
 
         <!-- 1. OVERVIEW HERO HEADER -->
-        <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:2rem; background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-lg); padding:2rem; margin-bottom:2.5rem;">
+        <div class="detail-hero-grid" style="background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-lg); padding:2rem; margin-bottom:2.5rem;">
           <div>
-            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.65rem;">
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.65rem; flex-wrap:wrap;">
               <span class="badge badge-category">${escapeHtml(detail.category_name)}</span>
               <span class="badge" style="background:var(--bg-ivory); border:1px solid var(--border-strong);">
                 ${escapeHtml(detail.historical_importance_tier)} IMPORTANCE
@@ -703,7 +750,7 @@ function renderHeritageDetailView(detail) {
             <div style="font-size:1.15rem; color:var(--text-secondary); margin-bottom:1rem;">${escapeHtml(detail.nepali_name)}</div>
             <p style="font-size:1rem; color:var(--text-primary); margin-bottom:1.25rem;">${escapeHtml(detail.short_description)}</p>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; font-family:var(--font-mono); font-size:0.78rem; background:var(--bg-ivory); padding:1rem; border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
+            <div class="grid-2-col" style="gap:0.75rem; font-family:var(--font-mono); font-size:0.78rem; background:var(--bg-ivory); padding:1rem; border-radius:var(--radius-sm); border:1px solid var(--border-subtle);">
               <div><strong>Province:</strong> ${escapeHtml(detail.province)}</div>
               <div><strong>District:</strong> ${escapeHtml(detail.district)}</div>
               <div><strong>Municipality:</strong> ${escapeHtml(detail.municipality)}</div>
@@ -715,7 +762,7 @@ function renderHeritageDetailView(detail) {
 
           <div>
             <img src="${escapeHtml(detail.primary_image_url)}" alt="${escapeHtml(detail.name)}" style="width:100%; border-radius:var(--radius-md); border:1px solid var(--border-strong); margin-bottom:0.75rem;" />
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
               <span style="font-size:0.78rem; color:var(--text-secondary);">
                 ⭐ Community Rating: <strong>${detail.average_rating ?? 'Unrated'}/5</strong> (${detail.rating_count} verified ratings)
               </span>
@@ -774,7 +821,7 @@ function renderHeritageDetailView(detail) {
           </div>
 
           <!-- 6 & 7. TRADITIONAL MATERIALS & CONSTRUCTION TECHNIQUES -->
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+          <div class="grid-2-col">
             <div style="background:var(--bg-ivory); padding:1.25rem; border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
               <h3 style="font-size:1.2rem; margin-bottom:0.75rem;">7. Traditional Construction Materials</h3>
               ${
@@ -815,7 +862,7 @@ function renderHeritageDetailView(detail) {
         </div>
 
         <!-- 10 & 13. PHOTOGRAPHIC / MEASURED DRAWING GALLERY & 3D MODEL AVAILABILITY -->
-        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:2rem; margin-bottom:2.75rem;">
+        <div class="detail-hero-grid" style="margin-bottom:2.75rem;">
           <div>
             <span class="eyebrow">SECTION 10 · VISUAL & MEASURED DOCUMENTATION</span>
             <h2 class="section-title" style="margin-bottom:1rem;">Photographic & Measured Drawing Gallery</h2>
@@ -871,7 +918,7 @@ function renderHeritageDetailView(detail) {
         <!-- COMMUNITY REVIEWS & RATINGS SECTION -->
         <div style="background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:1.75rem; margin-bottom:2.75rem;">
           <h2 style="font-size:1.5rem; margin-bottom:1rem;">Community Field Reviews & Ratings (${(detail.reviews || []).length})</h2>
-          <div style="display:grid; grid-template-columns:1.1fr 0.9fr; gap:2rem;">
+          <div class="detail-hero-grid">
             <div style="display:flex; flex-direction:column; gap:0.85rem;">
               ${
                 detail.reviews && detail.reviews.length > 0
@@ -956,11 +1003,10 @@ function render3DStudioView() {
         </div>
 
         <div class="studio-3d-layout">
-          <!-- INTERACTIVE 3D STAGE -->
           <div class="webgl-stage" id="webgl-stage-container">
-            <div style="padding:0.85rem 1.15rem; background:rgba(0,0,0,0.55); border-bottom:1px solid rgba(182,139,64,0.35); display:flex; justify-content:space-between; align-items:center; color:#FAF7F2; font-family:var(--font-mono); font-size:0.75rem;">
+            <div style="padding:0.85rem 1.15rem; background:rgba(0,0,0,0.55); border-bottom:1px solid rgba(182,139,64,0.35); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; color:#FAF7F2; font-family:var(--font-mono); font-size:0.75rem;">
               <span id="glb-loader-status">● LOADING BINARY GLB: ${escapeHtml(m.model_url)} ...</span>
-              <div style="display:flex; gap:0.4rem;">
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
                 <button class="btn btn-outline-light btn-sm" data-3d-mode="solid">Solid Stone</button>
                 <button class="btn btn-outline-light btn-sm" data-3d-mode="wireframe">Wireframe Mesh</button>
                 <button class="btn btn-outline-light btn-sm" id="btn-3d-reset">Reset Orbit</button>
@@ -970,7 +1016,6 @@ function render3DStudioView() {
 
             <canvas id="heritage-3d-canvas" class="webgl-canvas" width="820" height="450"></canvas>
 
-            <!-- Hotspot Overlay Bar -->
             <div style="padding:0.85rem 1.15rem; background:rgba(0,0,0,0.65); border-top:1px solid rgba(182,139,64,0.35); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
               <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
                 <span style="font-family:var(--font-mono); font-size:0.72rem; color:var(--accent-gold); align-self:center;">HOTSPOTS:</span>
@@ -990,7 +1035,6 @@ function render3DStudioView() {
             </div>
           </div>
 
-          <!-- ARCHITECTURAL & MATERIAL SPECIFICATION PANEL -->
           <aside style="background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:1.5rem; display:flex; flex-direction:column; gap:1rem;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <span class="badge badge-3d">VERIFIED ${escapeHtml(m.model_format)} ASSET</span>
@@ -1032,7 +1076,6 @@ function render3DStudioView() {
   `;
 }
 
-// Parse binary .GLB buffer (glTF 2.0) and render interactive 3D viewport on <canvas>
 async function initInteractiveGlbViewer(model) {
   const canvas = document.getElementById('heritage-3d-canvas');
   const statusEl = document.getElementById('glb-loader-status');
@@ -1067,10 +1110,26 @@ async function initInteractiveGlbViewer(model) {
     const bvCol = gltf.bufferViews[2];
     const bvIdx = gltf.bufferViews[3];
 
-    const posFloat = new Float32Array(buffer, binChunkOffset + bvPos.byteOffset, bvPos.byteLength / 4);
-    const normFloat = new Float32Array(buffer, binChunkOffset + bvNorm.byteOffset, bvNorm.byteLength / 4);
-    const colFloat = new Float32Array(buffer, binChunkOffset + bvCol.byteOffset, bvCol.byteLength / 4);
-    const idxUint16 = new Uint16Array(buffer, binChunkOffset + bvIdx.byteOffset, bvIdx.byteLength / 2);
+    const posFloat = new Float32Array(
+      buffer,
+      binChunkOffset + bvPos.byteOffset,
+      bvPos.byteLength / 4
+    );
+    const normFloat = new Float32Array(
+      buffer,
+      binChunkOffset + bvNorm.byteOffset,
+      bvNorm.byteLength / 4
+    );
+    const colFloat = new Float32Array(
+      buffer,
+      binChunkOffset + bvCol.byteOffset,
+      bvCol.byteLength / 4
+    );
+    const idxUint16 = new Uint16Array(
+      buffer,
+      binChunkOffset + bvIdx.byteOffset,
+      bvIdx.byteLength / 2
+    );
 
     for (let i = 0; i < posFloat.length; i += 3) {
       vertices.push([posFloat[i], posFloat[i + 1], posFloat[i + 2]]);
@@ -1126,7 +1185,6 @@ async function initInteractiveGlbViewer(model) {
     if (!document.body.contains(canvas)) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Draw architectural ground grid
     ctx.strokeStyle = 'rgba(182, 139, 64, 0.2)';
     ctx.lineWidth = 1;
     for (let g = -3; g <= 3; g++) {
@@ -1145,7 +1203,6 @@ async function initInteractiveGlbViewer(model) {
       ctx.stroke();
     }
 
-    // Painter's algorithm sort triangles back-to-front
     const projectedTris = triangles.map(([i0, i1, i2]) => {
       const p0 = projectPoint(vertices[i0]);
       const p1 = projectPoint(vertices[i1]);
@@ -1183,7 +1240,6 @@ async function initInteractiveGlbViewer(model) {
       }
     }
 
-    // Render 3D Architectural Hotspots
     (model.hotspots || []).forEach((hs, idx) => {
       const pt = projectPoint(hs.position);
       ctx.fillStyle = '#C85A32';
@@ -1238,17 +1294,14 @@ async function initInteractiveGlbViewer(model) {
     { passive: false }
   );
 
-  const resetBtn = document.getElementById('btn-3d-reset');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      yaw = 0.65;
-      pitch = 0.28;
-      zoom = 72;
-      panX = 0;
-      panY = 95;
-      autoRotate = true;
-    });
-  }
+  document.getElementById('btn-3d-reset')?.addEventListener('click', () => {
+    yaw = 0.65;
+    pitch = 0.28;
+    zoom = 72;
+    panX = 0;
+    panY = 95;
+    autoRotate = true;
+  });
 
   const fsBtn = document.getElementById('btn-3d-fullscreen');
   const stageEl = document.getElementById('webgl-stage-container');
@@ -1290,7 +1343,6 @@ function renderAIGuideView() {
         </div>
 
         <div class="ai-chat-container">
-          <!-- Left Sidebar: Suggested Prompts & Grounding Rules -->
           <aside style="background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:1.35rem; display:flex; flex-direction:column; gap:1rem;">
             <h3 style="font-size:1.2rem;">Explore Curated Prompts</h3>
             <div style="display:flex; flex-direction:column; gap:0.55rem;">
@@ -1315,7 +1367,6 @@ function renderAIGuideView() {
             </div>
           </aside>
 
-          <!-- Right Chat Window -->
           <div class="ai-messages-box">
             <div class="ai-messages-scroll" id="ai-messages-scroll">
               ${state.aiMessages
@@ -1362,7 +1413,7 @@ function renderAIGuideView() {
 }
 
 // ============================================================================
-// VIEW G: COMMUNITY CONTRIBUTION SYSTEM
+// VIEW G: COMMUNITY CONTRIBUTION SYSTEM (WITH IMAGE & SIZE VALIDATION)
 // ============================================================================
 function renderContributeView() {
   const districts = [...new Set(state.regions.map((r) => r.district))];
@@ -1380,11 +1431,11 @@ function renderContributeView() {
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1.25fr 0.75fr; gap:2rem;">
+        <div class="admin-split-grid">
           <form id="contribute-heritage-form" style="background:var(--bg-sandstone); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:2rem; display:flex; flex-direction:column; gap:1rem;">
             <div id="contrib-feedback-banner" style="display:none;"></div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div class="grid-2-col">
               <div>
                 <label style="font-size:0.82rem; font-weight:600;">Heritage / Place Name *</label>
                 <input type="text" name="place_name" class="input-control" placeholder="e.g. Dehimandau Ninglashaini Shrine" required />
@@ -1399,7 +1450,7 @@ function renderContributeView() {
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem;">
+            <div class="grid-3-col">
               <div>
                 <label style="font-size:0.82rem; font-weight:600;">Province *</label>
                 <input type="text" name="province" class="input-control" value="Sudurpashchim Province" required />
@@ -1416,7 +1467,7 @@ function renderContributeView() {
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div class="grid-2-col">
               <div>
                 <label style="font-size:0.82rem; font-weight:600;">Latitude (°N) *</label>
                 <input type="number" step="0.0001" name="latitude" class="input-control" value="29.3250" required />
@@ -1437,7 +1488,7 @@ function renderContributeView() {
               <textarea name="cultural_importance" class="textarea-control" rows="2" placeholder="Describe associated Jatras, rituals, community stewardship, or spiritual significance..." required></textarea>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <div class="grid-2-col">
               <div>
                 <label style="font-size:0.82rem; font-weight:600;">Architectural Importance (If Known)</label>
                 <textarea name="architectural_importance" class="textarea-control" rows="2" placeholder="Style, roof tiers, stone carvings, or spatial layout..."></textarea>
@@ -1448,7 +1499,18 @@ function renderContributeView() {
               </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+            <!-- PHOTOGRAPH & MEASURED DRAWING UPLOAD WITH VALIDATION -->
+            <div style="background:var(--bg-ivory); padding:1rem; border-radius:var(--radius-sm); border:1px dashed var(--border-strong);">
+              <label style="font-size:0.82rem; font-weight:600; display:block; margin-bottom:0.35rem;">
+                Upload Heritage Photograph / Measured Drawing (.JPG, .PNG, .WEBP, .SVG — Max 2.00 MB)
+              </label>
+              <input type="file" id="contrib-image-file" accept=".jpg,.jpeg,.png,.webp,.svg" class="input-control" />
+              <div id="contrib-image-validation-msg" style="font-family:var(--font-mono); font-size:0.74rem; color:var(--text-muted); margin-top:0.35rem;">
+                Select an architectural photograph or measured drawing to validate format and size (≤ 2.00 MB).
+              </div>
+            </div>
+
+            <div class="grid-2-col">
               <div>
                 <label style="font-size:0.82rem; font-weight:600;">Contributor Name *</label>
                 <input type="text" name="contributor_name" class="input-control" value="${escapeHtml(state.user.name)}" required />
@@ -1523,8 +1585,7 @@ function renderAdminView() {
           </span>
         </div>
 
-        <div style="display:grid; grid-template-columns:1.3fr 0.7fr; gap:2rem;">
-          <!-- PENDING SUBMISSIONS QUEUE -->
+        <div class="admin-split-grid">
           <div style="display:flex; flex-direction:column; gap:1.25rem;">
             <h3 style="font-size:1.3rem;">Pending Community Submissions (${pending.length})</h3>
             ${
@@ -1573,7 +1634,6 @@ function renderAdminView() {
             }
           </div>
 
-          <!-- MODERATION AUDIT LOG -->
           <aside style="background:var(--bg-ivory); border:1px solid var(--border-strong); border-radius:var(--radius-md); padding:1.35rem;">
             <h3 style="font-size:1.25rem; margin-bottom:0.85rem;">Verification Audit Log</h3>
             <div style="display:flex; flex-direction:column; gap:0.75rem;">
@@ -1646,7 +1706,8 @@ async function renderApp() {
   const root = document.getElementById('app-root');
   if (!root) return;
 
-  // Update active nav button
+  syncHashFromState();
+
   document.querySelectorAll('.nav-link').forEach((btn) => {
     const navTarget = btn.getAttribute('data-nav');
     btn.classList.toggle('active', navTarget === state.currentView);
@@ -1676,11 +1737,14 @@ async function renderApp() {
   bindDynamicViewEvents();
 }
 
-async function applyExploreFilters() {
+async function applyExploreFilters(restoreSearchFocus = false) {
   const params = new URLSearchParams();
   if (state.filters.q) params.set('q', state.filters.q);
   if (state.filters.district && state.filters.district !== 'ALL') {
     params.set('district', state.filters.district);
+  }
+  if (state.filters.municipality && state.filters.municipality !== 'ALL') {
+    params.set('municipality', state.filters.municipality);
   }
   if (state.filters.category && state.filters.category !== 'ALL') {
     params.set('category', state.filters.category);
@@ -1697,10 +1761,18 @@ async function applyExploreFilters() {
     state.selectedMapLocation = null;
   }
   await renderApp();
+
+  if (restoreSearchFocus) {
+    const input = document.getElementById('explore-search-input');
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      input.setSelectionRange(len, len);
+    }
+  }
 }
 
 function bindDynamicViewEvents() {
-  // Hero Discover Hidden Places button
   const hiddenBtn = document.getElementById('hero-discover-hidden-btn');
   const homeLesserBtn = document.getElementById('home-lesser-known-btn');
   [hiddenBtn, homeLesserBtn].forEach((btn) => {
@@ -1714,22 +1786,29 @@ function bindDynamicViewEvents() {
     }
   });
 
-  // Explore Search & Filter inputs
   const searchInput = document.getElementById('explore-search-input');
   const distSelect = document.getElementById('explore-district-select');
+  const munSelect = document.getElementById('explore-municipality-select');
   const catSelect = document.getElementById('explore-category-select');
   const sortSelect = document.getElementById('explore-sort-select');
   const lesserCheck = document.getElementById('explore-lesser-checkbox');
 
   if (searchInput) {
-    searchInput.addEventListener('change', async (e) => {
+    searchInput.addEventListener('input', async (e) => {
       state.filters.q = e.target.value;
-      await applyExploreFilters();
+      await applyExploreFilters(true);
     });
   }
   if (distSelect) {
     distSelect.addEventListener('change', async (e) => {
       state.filters.district = e.target.value;
+      state.filters.municipality = 'ALL';
+      await applyExploreFilters();
+    });
+  }
+  if (munSelect) {
+    munSelect.addEventListener('change', async (e) => {
+      state.filters.municipality = e.target.value;
       await applyExploreFilters();
     });
   }
@@ -1752,22 +1831,15 @@ function bindDynamicViewEvents() {
     });
   }
 
-  const splitBtn = document.getElementById('toggle-view-split');
-  const gridBtn = document.getElementById('toggle-view-grid');
-  if (splitBtn) {
-    splitBtn.addEventListener('click', () => {
-      state.filters.viewMode = 'split';
-      renderApp();
-    });
-  }
-  if (gridBtn) {
-    gridBtn.addEventListener('click', () => {
-      state.filters.viewMode = 'grid';
-      renderApp();
-    });
-  }
+  document.getElementById('toggle-view-split')?.addEventListener('click', () => {
+    state.filters.viewMode = 'split';
+    renderApp();
+  });
+  document.getElementById('toggle-view-grid')?.addEventListener('click', () => {
+    state.filters.viewMode = 'grid';
+    renderApp();
+  });
 
-  // Interactive Map Marker clicks
   document.querySelectorAll('[data-marker-slug]').forEach((pin) => {
     pin.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1780,16 +1852,15 @@ function bindDynamicViewEvents() {
     });
   });
 
-  // Interactive Map District clicks
   document.querySelectorAll('[data-map-district]').forEach((grp) => {
     grp.addEventListener('click', async () => {
       const dist = grp.getAttribute('data-map-district');
       state.filters.district = state.filters.district === dist ? 'ALL' : dist;
+      state.filters.municipality = 'ALL';
       await applyExploreFilters();
     });
   });
 
-  // 3D Studio Hotspot buttons
   document.querySelectorAll('[data-hotspot-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.getAttribute('data-hotspot-idx'));
@@ -1802,14 +1873,12 @@ function bindDynamicViewEvents() {
     });
   });
 
-  // 3D Render mode toggle
   document.querySelectorAll('[data-3d-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.renderMode3D = btn.getAttribute('data-3d-mode');
     });
   });
 
-  // AI Chat Form submission
   const aiForm = document.getElementById('ai-chat-form');
   if (aiForm) {
     aiForm.addEventListener('submit', async (e) => {
@@ -1822,13 +1891,51 @@ function bindDynamicViewEvents() {
     });
   }
 
-  // Community Contribution Form submission
+  // Image file upload validation on Contribute form
+  const fileInput = document.getElementById('contrib-image-file');
+  const fileMsg = document.getElementById('contrib-image-validation-msg');
+  if (fileInput && fileMsg) {
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) {
+        state.uploadedImageMeta = null;
+        return;
+      }
+      const res = await fetch('/api/upload/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: file.name,
+          mime_type: file.type,
+          size_bytes: file.size
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        state.uploadedImageMeta = { invalid: true, message: json.error?.message };
+        fileMsg.textContent = `✕ ${json.error?.message || 'Invalid image file'}`;
+        fileMsg.style.color = '#9E2A2B';
+      } else {
+        state.uploadedImageMeta = {
+          filename: file.name,
+          mime_type: file.type,
+          size_bytes: file.size
+        };
+        fileMsg.textContent = `✓ Verified "${file.name}" (${(file.size / 1024).toFixed(1)} KB <= 2.00 MB limit)`;
+        fileMsg.style.color = 'var(--accent-pine)';
+      }
+    });
+  }
+
   const contribForm = document.getElementById('contribute-heritage-form');
   if (contribForm) {
     contribForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(contribForm);
       const payload = Object.fromEntries(fd.entries());
+      if (state.uploadedImageMeta && !state.uploadedImageMeta.invalid) {
+        payload.image_file_meta = state.uploadedImageMeta;
+      }
       const res = await fetch('/api/contributions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1840,16 +1947,16 @@ function bindDynamicViewEvents() {
       const banner = document.getElementById('contrib-feedback-banner');
       if (banner) {
         banner.style.display = 'block';
-        banner.className = 'badge badge-verified';
+        banner.className = res.ok ? 'badge badge-verified' : 'badge badge-pending';
         banner.style.padding = '0.75rem 1rem';
         banner.textContent =
           json.message ||
+          json.error?.message ||
           'Submitted! Status is now PENDING_VERIFICATION in the Admin Queue.';
       }
     });
   }
 
-  // Detail Review Form submission
   const revForm = document.getElementById('detail-review-form');
   if (revForm) {
     revForm.addEventListener('submit', async (e) => {
@@ -1872,7 +1979,6 @@ function bindDynamicViewEvents() {
     });
   }
 
-  // Detail Favorite Button
   const favBtn = document.getElementById('detail-fav-btn');
   if (favBtn) {
     favBtn.addEventListener('click', async () => {
@@ -1887,7 +1993,6 @@ function bindDynamicViewEvents() {
     });
   }
 
-  // Admin Verification Action Buttons
   document.querySelectorAll('[data-admin-action]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const action = btn.getAttribute('data-admin-action');
@@ -1942,7 +2047,6 @@ async function sendQuestionToItihasAI(question) {
   if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
 }
 
-// Global Click Delegation for Navigation, Cards, 3D Models, Districts, and AI Prompts
 document.addEventListener('click', async (e) => {
   const navBtn = e.target.closest('[data-nav]');
   if (navBtn) {
@@ -1999,6 +2103,7 @@ document.addEventListener('click', async (e) => {
   if (distCard) {
     e.preventDefault();
     state.filters.district = distCard.getAttribute('data-filter-district');
+    state.filters.municipality = 'ALL';
     state.currentView = 'explore';
     await applyExploreFilters();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2033,7 +2138,11 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-// Mobile menu & Auth modal handlers
+window.addEventListener('hashchange', async () => {
+  parseStateFromHash();
+  await renderApp();
+});
+
 document.getElementById('mobile-menu-toggle')?.addEventListener('click', () => {
   document.getElementById('primary-nav-links')?.classList.toggle('mobile-open');
 });
@@ -2083,6 +2192,7 @@ document.getElementById('custom-signup-form')?.addEventListener('submit', (e) =>
 
 // Initialize Application
 (async function bootstrap() {
+  parseStateFromHash();
   await fetchInitialData();
   await renderApp();
 })();

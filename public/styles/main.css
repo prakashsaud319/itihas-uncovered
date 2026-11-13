@@ -592,9 +592,33 @@ h1, h2, h3, h4, .serif-heading {
   padding: 1.15rem;
   margin-bottom: 1.5rem;
   display: grid;
-  grid-template-columns: 1.6fr repeat(3, 1fr) auto;
-  gap: 0.85rem;
+  grid-template-columns: 1.5fr repeat(4, 1fr) auto;
+  gap: 0.75rem;
   align-items: center;
+}
+
+.grid-2-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.grid-3-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.detail-hero-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 2rem;
+}
+
+.admin-split-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 0.7fr;
+  gap: 2rem;
 }
 
 .input-control,
@@ -817,7 +841,9 @@ h1, h2, h3, h4, .serif-heading {
   .hero-grid,
   .explore-split-layout,
   .studio-3d-layout,
-  .ai-chat-container {
+  .ai-chat-container,
+  .detail-hero-grid,
+  .admin-split-grid {
     grid-template-columns: 1fr;
   }
   .stats-grid {
@@ -852,7 +878,9 @@ h1, h2, h3, h4, .serif-heading {
   }
   .stats-grid,
   .filter-bar,
-  .footer-grid {
+  .footer-grid,
+  .grid-2-col,
+  .grid-3-col {
     grid-template-columns: 1fr;
   }
 }

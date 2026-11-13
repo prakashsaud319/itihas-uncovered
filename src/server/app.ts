@@ -6,8 +6,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { URL } from 'node:url';
-import { db } from '../db/database.ts';
+import { db, validateImageUpload } from '../db/database.ts';
 import { generateItihasAIResponse } from './ai-guide.ts';
+import type { ImportanceTier } from '../shared/types.ts';
 
 const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 
@@ -110,23 +111,26 @@ export function createItihasServer(): http.Server {
         const district = parsedUrl.searchParams.get('district') || undefined;
         const municipality = parsedUrl.searchParams.get('municipality') || undefined;
         const category = parsedUrl.searchParams.get('category') || undefined;
+        const importanceTier = parsedUrl.searchParams.get('importanceTier') || undefined;
         const lesserKnown =
           parsedUrl.searchParams.get('lesserKnown') === 'true' ? true : undefined;
         const featured = parsedUrl.searchParams.get('featured') === 'true' ? true : undefined;
         const has3d = parsedUrl.searchParams.get('has3d') === 'true' ? true : undefined;
-        const sort = (parsedUrl.searchParams.get('sort') as
-          | 'featured'
-          | 'rating'
-          | 'saves'
-          | 'recent'
-          | 'elevation'
-          | null) || 'featured';
+        const sort =
+          (parsedUrl.searchParams.get('sort') as
+            | 'featured'
+            | 'rating'
+            | 'saves'
+            | 'recent'
+            | 'elevation'
+            | null) || 'featured';
 
         const locations = db.getApprovedLocations({
           q,
           district,
           municipality,
           category,
+          importanceTier,
           lesserKnown,
           featured,
           has3d,
@@ -158,6 +162,31 @@ export function createItihasServer(): http.Server {
         return sendJson(res, 200, {
           success: true,
           data: detail
+        });
+      }
+
+      if (pathname === '/api/upload/validate' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const validation = validateImageUpload({
+          filename: String(body.filename || ''),
+          mime_type: body.mime_type ? String(body.mime_type) : undefined,
+          size_bytes: Number(body.size_bytes || 0)
+        });
+        if (!validation.valid) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'INVALID_IMAGE_UPLOAD',
+              message: validation.reason
+            }
+          });
+        }
+        return sendJson(res, 200, {
+          success: true,
+          data: {
+            valid: true,
+            max_allowed_bytes: 2 * 1024 * 1024
+          }
         });
       }
 
@@ -199,6 +228,25 @@ export function createItihasServer(): http.Server {
                 'Required fields missing: place_name, district, municipality, coordinates, contributor_name, historical_description, and cultural_importance are mandatory.'
             }
           });
+        }
+
+        // Validate optional uploaded image metadata if provided
+        if (body.image_file_meta && typeof body.image_file_meta === 'object') {
+          const meta = body.image_file_meta as Record<string, unknown>;
+          const check = validateImageUpload({
+            filename: String(meta.filename || ''),
+            mime_type: meta.mime_type ? String(meta.mime_type) : undefined,
+            size_bytes: Number(meta.size_bytes || 0)
+          });
+          if (!check.valid) {
+            return sendJson(res, 400, {
+              success: false,
+              error: {
+                code: 'INVALID_IMAGE_UPLOAD',
+                message: check.reason
+              }
+            });
+          }
         }
 
         const created = db.submitContribution({
@@ -272,6 +320,47 @@ export function createItihasServer(): http.Server {
           success: true,
           data: result,
           stats: db.getPlatformStats()
+        });
+      }
+
+      if (pathname.startsWith('/api/admin/heritage/') && method === 'PUT') {
+        const slug = decodeURIComponent(pathname.replace('/api/admin/heritage/', ''));
+        const body = await readJsonBody(req);
+        const updated = db.updateApprovedHeritageLocation(slug, {
+          short_description:
+            body.short_description !== undefined ? String(body.short_description) : undefined,
+          historical_importance_tier: body.historical_importance_tier
+            ? (String(body.historical_importance_tier) as ImportanceTier)
+            : undefined,
+          foundation_system:
+            body.foundation_system !== undefined
+              ? body.foundation_system
+                ? String(body.foundation_system)
+                : null
+              : undefined,
+          flooring_system:
+            body.flooring_system !== undefined
+              ? body.flooring_system
+                ? String(body.flooring_system)
+                : null
+              : undefined,
+          conservation_condition:
+            body.conservation_condition !== undefined
+              ? body.conservation_condition
+                ? String(body.conservation_condition)
+                : null
+              : undefined,
+          restoration_requirements:
+            body.restoration_requirements !== undefined
+              ? body.restoration_requirements
+                ? String(body.restoration_requirements)
+                : null
+              : undefined
+        });
+
+        return sendJson(res, 200, {
+          success: true,
+          data: updated
         });
       }
 

@@ -25,7 +25,8 @@ import type {
   ContributionRecord,
   VerificationAuditRecord,
   PlatformStats,
-  User
+  User,
+  ImportanceTier
 } from '../shared/types.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -42,10 +43,47 @@ export interface HeritageFilterOptions {
   district?: string;
   municipality?: string;
   category?: string;
+  importanceTier?: string;
   lesserKnown?: boolean;
   featured?: boolean;
   has3d?: boolean;
   sort?: 'featured' | 'rating' | 'saves' | 'recent' | 'elevation';
+}
+
+export const ALLOWED_IMAGE_EXTENSIONS = ['.svg', '.png', '.jpg', '.jpeg', '.webp'];
+export const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB strict limit
+
+export function validateImageUpload(input: {
+  filename: string;
+  mime_type?: string;
+  size_bytes: number;
+}): { valid: boolean; reason?: string } {
+  const ext = path.extname(input.filename || '').toLowerCase();
+  if (!ALLOWED_IMAGE_EXTENSIONS.includes(ext)) {
+    return {
+      valid: false,
+      reason: `Unsupported file extension "${ext}". Allowed formats: ${ALLOWED_IMAGE_EXTENSIONS.join(', ')}`
+    };
+  }
+  if (
+    input.mime_type &&
+    !['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'].includes(input.mime_type)
+  ) {
+    return {
+      valid: false,
+      reason: `Unsupported MIME type "${input.mime_type}".`
+    };
+  }
+  if (typeof input.size_bytes !== 'number' || input.size_bytes <= 0) {
+    return { valid: false, reason: 'Invalid file size.' };
+  }
+  if (input.size_bytes > MAX_IMAGE_SIZE_BYTES) {
+    return {
+      valid: false,
+      reason: `File size (${(input.size_bytes / (1024 * 1024)).toFixed(2)} MB) exceeds maximum allowed 2.00 MB limit.`
+    };
+  }
+  return { valid: true };
 }
 
 class ItihasRepository {
@@ -92,7 +130,6 @@ class ItihasRepository {
       .all() as Array<{ payload: string }>;
 
     if (existingLocs.length === 0) {
-      // Seed initial verified dataset
       this.users = structuredClone(SEED_USERS);
       this.regions = structuredClone(SEED_REGIONS);
       this.categories = structuredClone(SEED_CATEGORIES);
@@ -113,7 +150,10 @@ class ItihasRepository {
       this.regions = this.readCollection<RegionDistrictMunicipality>('regions', SEED_REGIONS);
       this.categories = this.readCollection<HeritageCategory>('categories', SEED_CATEGORIES);
       this.contributions = this.readCollection<ContributionRecord>('contributions', SEED_CONTRIBUTIONS);
-      this.verificationLogs = this.readCollection<VerificationAuditRecord>('verification_logs', SEED_VERIFICATION_LOGS);
+      this.verificationLogs = this.readCollection<VerificationAuditRecord>(
+        'verification_logs',
+        SEED_VERIFICATION_LOGS
+      );
     }
   }
 
@@ -211,10 +251,17 @@ class ItihasRepository {
       list = list.filter((l) => l.district.toLowerCase() === filters.district!.toLowerCase());
     }
     if (filters.municipality && filters.municipality !== 'ALL') {
-      list = list.filter((l) => l.municipality.toLowerCase().includes(filters.municipality!.toLowerCase()));
+      list = list.filter((l) =>
+        l.municipality.toLowerCase().includes(filters.municipality!.toLowerCase())
+      );
     }
     if (filters.category && filters.category !== 'ALL') {
       list = list.filter((l) => l.category_slug === filters.category);
+    }
+    if (filters.importanceTier && filters.importanceTier !== 'ALL') {
+      list = list.filter(
+        (l) => l.historical_importance_tier.toUpperCase() === filters.importanceTier!.toUpperCase()
+      );
     }
     if (filters.lesserKnown === true) {
       list = list.filter((l) => l.is_lesser_known);
@@ -262,7 +309,6 @@ class ItihasRepository {
       if (sortMode === 'recent') {
         return new Date(b.approved_at).getTime() - new Date(a.approved_at).getTime();
       }
-      // Default: featured first, then national importance
       if (a.is_featured !== b.is_featured) return a.is_featured ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
@@ -286,6 +332,52 @@ class ItihasRepository {
       .map((o) => this.toSummary(o));
 
     return clone;
+  }
+
+  public updateApprovedHeritageLocation(
+    slug: string,
+    updates: {
+      short_description?: string;
+      historical_importance_tier?: ImportanceTier;
+      foundation_system?: string | null;
+      flooring_system?: string | null;
+      conservation_condition?: string | null;
+      restoration_requirements?: string | null;
+    }
+  ): HeritageLocationFull {
+    const loc = this.locations.get(slug);
+    if (!loc) {
+      throw new Error(`Heritage location "${slug}" not found`);
+    }
+    if (updates.short_description !== undefined) {
+      loc.short_description = updates.short_description.trim();
+    }
+    if (updates.historical_importance_tier !== undefined) {
+      loc.historical_importance_tier = updates.historical_importance_tier;
+    }
+    if (updates.foundation_system !== undefined) {
+      loc.architecture.foundation_system = updates.foundation_system
+        ? updates.foundation_system.trim()
+        : null;
+    }
+    if (updates.flooring_system !== undefined) {
+      loc.architecture.flooring_system = updates.flooring_system
+        ? updates.flooring_system.trim()
+        : null;
+    }
+    if (updates.conservation_condition !== undefined) {
+      loc.architecture.conservation_condition = updates.conservation_condition
+        ? updates.conservation_condition.trim()
+        : null;
+    }
+    if (updates.restoration_requirements !== undefined) {
+      loc.architecture.restoration_requirements = updates.restoration_requirements
+        ? updates.restoration_requirements.trim()
+        : null;
+    }
+
+    this.upsertRecord('heritage_locations', loc.slug, loc);
+    return structuredClone(loc);
   }
 
   public getAllFullApprovedLocations(): HeritageLocationFull[] {
@@ -422,6 +514,7 @@ class ItihasRepository {
     };
     this.verificationLogs.unshift(logRecord);
     this.upsertRecord('verification_logs', logRecord.id, logRecord);
+    this.syncModerationToSupabaseAsync(logRecord);
 
     let promotedSummary: HeritageLocationSummary | undefined;
 
@@ -537,8 +630,7 @@ class ItihasRepository {
     };
 
     loc.reviews.unshift(newReview);
-    const totalScore =
-      (loc.average_rating || 5) * loc.rating_count + cleanScore;
+    const totalScore = (loc.average_rating || 5) * loc.rating_count + cleanScore;
     loc.rating_count += 1;
     loc.average_rating = Number((totalScore / loc.rating_count).toFixed(1));
 
@@ -602,9 +694,25 @@ class ItihasRepository {
         references_evidence: record.references_evidence,
         status: record.status
       })
-    }).catch(() => {
-      // Offline / sandboxed environment fallback handled gracefully by local SQLite
-    });
+    }).catch(() => {});
+  }
+
+  private syncModerationToSupabaseAsync(log: VerificationAuditRecord): void {
+    if (!SUPABASE_URL || !SUPABASE_KEY) return;
+    fetch(`${SUPABASE_URL}/rest/v1/verification_records`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({
+        admin_name: log.admin_name,
+        action: log.action,
+        review_notes: log.review_notes
+      })
+    }).catch(() => {});
   }
 }
 
